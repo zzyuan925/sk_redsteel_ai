@@ -28,7 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -71,6 +73,7 @@ public class SysUserServiceImpl implements SysUserService {
         
         Page<SysUser> userPage = sysUserMapper.selectPage(page, wrapper);
         IPage<UserVO> voPage = userPage.convert(this::toVO);
+        fillUserRole(voPage.getRecords());
         return PageResult.of(voPage);
     }
 
@@ -81,7 +84,9 @@ public class SysUserServiceImpl implements SysUserService {
             throw new BusinessException(ResultCode.NOT_FOUND, "用户不存在");
         }
         checkUserDataPermission(user);
-        return toVO(user);
+        UserVO vo = toVO(user);
+        fillUserRole(List.of(vo));
+        return vo;
     }
 
     @Override
@@ -210,6 +215,9 @@ public class SysUserServiceImpl implements SysUserService {
         checkUserRoleAssignTargetPermission(user);
 
         Set<Long> uniqueRoleIds = assignRoleDTO.getRoleIds() == null ? Set.of() : new HashSet<>(assignRoleDTO.getRoleIds());
+        if (uniqueRoleIds.size() > 1) {
+            throw new BusinessException("一个用户只能分配一个角色");
+        }
         
         if (!uniqueRoleIds.isEmpty()) {
             List<SysRole> roles = sysRoleMapper.selectBatchIds(uniqueRoleIds);
@@ -322,6 +330,54 @@ public class SysUserServiceImpl implements SysUserService {
         BeanUtils.copyProperties(user, vo);
         return vo;
     }
+
+    private void fillUserRole(List<UserVO> users) {
+        if (users == null || users.isEmpty()) {
+            return;
+        }
+
+        List<Long> userIds = users.stream()
+                .map(UserVO::getId)
+                .toList();
+
+        List<SysUserRole> userRoles = sysUserRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
+                .in(SysUserRole::getUserId, userIds)
+                .orderByAsc(SysUserRole::getUserId)
+                .orderByAsc(SysUserRole::getId));
+
+        if (userRoles.isEmpty()) {
+            return;
+        }
+
+        Map<Long, Long> userRoleMap = new LinkedHashMap<>();
+        for (SysUserRole userRole : userRoles) {
+            userRoleMap.putIfAbsent(userRole.getUserId(), userRole.getRoleId());
+        }
+
+        List<Long> roleIds = userRoleMap.values().stream()
+                .distinct()
+                .toList();
+        Map<Long, SysRole> roleMap = sysRoleMapper.selectBatchIds(roleIds)
+                .stream()
+                .collect(Collectors.toMap(SysRole::getId, role -> role));
+
+        for (UserVO user : users) {
+            Long roleId = userRoleMap.get(user.getId());
+            if (roleId == null) {
+                continue;
+            }
+
+            SysRole role = roleMap.get(roleId);
+            if (role == null) {
+                continue;
+            }
+
+            user.setRoleId(role.getId());
+            user.setRoleName(role.getRoleName());
+            user.setRoleCode(role.getRoleCode());
+        }
+    }
+
     private RoleVO toRoleVO(SysRole role) {
         RoleVO vo = new RoleVO();
         BeanUtils.copyProperties(role, vo);

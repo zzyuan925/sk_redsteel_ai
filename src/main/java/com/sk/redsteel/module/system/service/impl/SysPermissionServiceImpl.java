@@ -17,6 +17,7 @@ import com.sk.redsteel.module.system.mapper.SysPermissionMapper;
 import com.sk.redsteel.module.system.mapper.SysRolePermissionMapper;
 import com.sk.redsteel.module.system.mapper.SysUserRoleMapper;
 import com.sk.redsteel.module.system.service.SysPermissionService;
+import com.sk.redsteel.module.system.vo.MenuVO;
 import com.sk.redsteel.module.system.vo.PermissionOptionVO;
 import com.sk.redsteel.module.system.vo.PermissionTreeVO;
 import com.sk.redsteel.module.system.vo.PermissionVO;
@@ -38,6 +39,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class SysPermissionServiceImpl implements SysPermissionService {
+
+    private static final int VISIBLE = 1;
+    private static final int HIDDEN = 0;
     
     private final SysPermissionMapper sysPermissionMapper;
 
@@ -116,6 +120,7 @@ public class SysPermissionServiceImpl implements SysPermissionService {
         if (!PermissionTypeEnum.isValid(permission.getPermissionType())) {
             throw new BusinessException("权限类型不合法");
         }
+        validateVisible(permission.getVisible());
 
         sysPermissionMapper.insert(permission);
         return permission.getId();
@@ -149,6 +154,7 @@ public class SysPermissionServiceImpl implements SysPermissionService {
                 && !PermissionTypeEnum.isValid(updateDTO.getPermissionType())) {
             throw new BusinessException("权限类型不合法");
         }
+        validateVisible(updateDTO.getVisible());
         SysPermission permission = new SysPermission();
         BeanUtils.copyProperties(updateDTO, permission);
 
@@ -303,6 +309,75 @@ public class SysPermissionServiceImpl implements SysPermissionService {
         return treeList;
     }
 
+    @Override
+    public List<MenuVO> listCurrentUserMenus() {
+        List<SysPermission> menus = SecurityUtils.isSuperAdmin()
+                ? listAllVisibleMenus()
+                : listVisibleMenusByUserId(SecurityUtils.getUserId());
+        if (menus.isEmpty()) {
+            return List.of();
+        }
+
+        List<SysPermission> menusWithParents = fillParentMenus(menus);
+        List<MenuVO> voList = menusWithParents.stream()
+                .map(this::toMenuVO)
+                .toList();
+
+        Map<Long, MenuVO> voMap = voList.stream()
+                .collect(Collectors.toMap(MenuVO::getId, vo -> vo));
+
+        List<MenuVO> treeList = new ArrayList<>();
+        for (MenuVO vo : voList) {
+            Long parentId = vo.getParentId();
+            if (parentId == null || SystemConstants.ROOT_PARENT_ID.equals(parentId) || !voMap.containsKey(parentId)) {
+                treeList.add(vo);
+                continue;
+            }
+
+            voMap.get(parentId).getChildren().add(vo);
+        }
+
+        return treeList;
+    }
+
+    private List<SysPermission> listAllVisibleMenus() {
+        return sysPermissionMapper.selectList(new LambdaQueryWrapper<SysPermission>()
+                .eq(SysPermission::getPermissionType, PermissionTypeEnum.MENU.getCode())
+                .eq(SysPermission::getVisible, VISIBLE)
+                .eq(SysPermission::getStatus, StatusEnum.ENABLED.getCode())
+                .orderByAsc(SysPermission::getParentId)
+                .orderByAsc(SysPermission::getId));
+    }
+
+    private List<SysPermission> listVisibleMenusByUserId(Long userId) {
+        return sysPermissionMapper.selectMenusByUserId(userId);
+    }
+
+    private List<SysPermission> fillParentMenus(List<SysPermission> menus) {
+        Map<Long, SysPermission> allMenuMap = listAllVisibleMenus().stream()
+                .collect(Collectors.toMap(SysPermission::getId, menu -> menu));
+        Map<Long, SysPermission> resultMap = new LinkedHashMap<>();
+
+        for (SysPermission menu : menus) {
+            resultMap.put(menu.getId(), menu);
+
+            Long parentId = menu.getParentId();
+            while (parentId != null && !SystemConstants.ROOT_PARENT_ID.equals(parentId)) {
+                SysPermission parent = allMenuMap.get(parentId);
+                if (parent == null) {
+                    break;
+                }
+
+                resultMap.put(parent.getId(), parent);
+                parentId = parent.getParentId();
+            }
+        }
+
+        return resultMap.values().stream()
+                .sorted(Comparator.comparing(SysPermission::getParentId).thenComparing(SysPermission::getId))
+                .toList();
+    }
+
     private Set<Long> filterVisiblePermissionIds(List<SysPermission> permissions,
                                                  Map<Long, SysPermission> permissionMap,
                                                  PermissionQueryDTO queryDTO) {
@@ -412,10 +487,29 @@ public class SysPermissionServiceImpl implements SysPermissionService {
         return vo;
     }
 
+    private MenuVO toMenuVO(SysPermission permission) {
+        MenuVO vo = new MenuVO();
+        vo.setId(permission.getId());
+        vo.setMenuName(permission.getPermissionName());
+        vo.setPermissionCode(permission.getPermissionCode());
+        vo.setParentId(permission.getParentId());
+        vo.setPath(permission.getPath());
+        return vo;
+    }
+
     private PermissionOptionVO toOptionVO(SysPermission permission) {
         PermissionOptionVO vo = new PermissionOptionVO();
         BeanUtils.copyProperties(permission, vo);
         return vo;
+    }
+
+    private void validateVisible(Integer visible) {
+        if (visible == null) {
+            return;
+        }
+        if (visible != VISIBLE && visible != HIDDEN) {
+            throw new BusinessException("显示状态不合法");
+        }
     }
 
     private void clearUserCacheByPermissionId(Long permissionId) {

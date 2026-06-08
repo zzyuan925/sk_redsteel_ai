@@ -31,6 +31,11 @@ public class SysPermission extends BaseEntity {
     private String description;
 
     /**
+     * 是否前端显示：0隐藏，1显示
+     */
+    private Integer visible;
+
+    /**
      * 状态：0禁用，1启用
      */
     private Integer status;

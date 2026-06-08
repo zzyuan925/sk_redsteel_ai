@@ -51,4 +51,24 @@ public class LogConstants {
      * Nginx 常用真实 IP 请求头
      */
     public static final String HEADER_X_REAL_IP = "X-Real-IP";
+
+    /**
+     * 代理客户端 IP 请求头
+     */
+    public static final String HEADER_PROXY_CLIENT_IP = "Proxy-Client-IP";
+
+    /**
+     * WebLogic 代理客户端 IP 请求头
+     */
+    public static final String HEADER_WL_PROXY_CLIENT_IP = "WL-Proxy-Client-IP";
+
+    /**
+     * HTTP Client IP 请求头
+     */
+    public static final String HEADER_HTTP_CLIENT_IP = "HTTP_CLIENT_IP";
+
+    /**
+     * HTTP X-Forwarded-For 请求头
+     */
+    public static final String HEADER_HTTP_X_FORWARDED_FOR = "HTTP_X_FORWARDED_FOR";
 }

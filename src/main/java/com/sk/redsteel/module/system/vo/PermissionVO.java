@@ -35,6 +35,9 @@ public class PermissionVO {
     @Schema(description = "权限描述", example = "用户分页查询")
     private String description;
 
+    @Schema(description = "是否前端显示：0隐藏，1显示", example = "1")
+    private Integer visible;
+
     @Schema(description = "状态：0禁用，1启用", example = "1")
     private Integer status;
 

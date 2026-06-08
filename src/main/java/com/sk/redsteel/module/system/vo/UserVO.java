@@ -28,6 +28,15 @@ public class UserVO {
 
     @Schema(description = "手机号", example = "13800138000")
     private String phone;
+
+    @Schema(description = "角色ID", example = "1")
+    private Long roleId;
+
+    @Schema(description = "角色名称", example = "管理员")
+    private String roleName;
+
+    @Schema(description = "角色编码", example = "admin")
+    private String roleCode;
     
     @Schema(description = "状态：0禁用，1启用", example = "1")
     private Integer status;

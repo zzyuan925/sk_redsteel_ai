@@ -2,7 +2,10 @@ package com.sk.redsteel.module.system.controller;
 
 import com.sk.redsteel.common.result.Result;
 import com.sk.redsteel.common.enums.ResultCode;
+import com.sk.redsteel.common.log.OperationLog;
+import com.sk.redsteel.common.log.OperationType;
 import com.sk.redsteel.module.system.dto.LoginDTO;
+import com.sk.redsteel.module.system.service.SysPermissionService;
 import com.sk.redsteel.module.system.vo.CurrentUserVO;
 import com.sk.redsteel.module.system.vo.LoginVO;
 import com.sk.redsteel.security.JwtUtils;
@@ -21,8 +24,6 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 /**
  * 认证接口
  *
@@ -40,6 +41,9 @@ public class AuthController {
 
     private final LoginUserCacheService loginUserCacheService;
 
+    private final SysPermissionService sysPermissionService;
+
+    @OperationLog(module = "认证模块", name = "用户登录", type = OperationType.LOGIN, recordParams = false, recordResult = false)
     @Operation(summary = "用户登录")
     @PostMapping("/login")
     public Result<LoginVO> login(@RequestBody @Valid LoginDTO loginDTO) {
@@ -76,17 +80,12 @@ public class AuthController {
         vo.setUserId(loginUser.getUserId());
         vo.setUsername(loginUser.getUsername());
         vo.setPermissions(loginUser.getPermissions());
+        vo.setMenus(sysPermissionService.listCurrentUserMenus());
 
         return Result.success(vo);
     }
 
-    @Operation(summary = "获取当前用户权限编码")
-    @GetMapping("/permissions")
-    public Result<List<String>> permissions() {
-        LoginUser loginUser = SecurityUtils.getLoginUser();
-        return Result.success(loginUser.getPermissions());
-    }
-
+    @OperationLog(module = "认证模块", name = "退出登录", type = OperationType.LOGOUT, recordResult = false)
     @Operation(summary = "退出登录")
     @PostMapping("/logout")
     public Result<Void> logout() {

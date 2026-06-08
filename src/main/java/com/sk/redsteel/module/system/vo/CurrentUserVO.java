@@ -22,4 +22,7 @@ public class CurrentUserVO {
 
     @Schema(description = "权限编码列表")
     private List<String> permissions;
+
+    @Schema(description = "菜单树")
+    private List<MenuVO> menus;
 }

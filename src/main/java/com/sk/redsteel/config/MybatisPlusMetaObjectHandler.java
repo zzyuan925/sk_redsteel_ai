@@ -23,7 +23,7 @@ public class MybatisPlusMetaObjectHandler implements MetaObjectHandler {
 
     @Override
     public void insertFill(MetaObject metaObject) {
-        Long userId = SecurityUtils.getUserId();
+        Long userId = getCurrentUserId();
         LocalDateTime now = LocalDateTime.now();
         
         this.strictInsertFill(metaObject, CREATE_BY, Long.class, userId);
@@ -41,9 +41,20 @@ public class MybatisPlusMetaObjectHandler implements MetaObjectHandler {
 
     @Override
     public void updateFill(MetaObject metaObject) {
-        Long userId = SecurityUtils.getUserId();
+        Long userId = getCurrentUserId();
         this.setFieldValByName(UPDATE_BY, userId, metaObject);
         // 修改时：不管原来有没有 updateTime，都强制覆盖为当前时间
         this.setFieldValByName(UPDATE_TIME, LocalDateTime.now(), metaObject);
+    }
+
+    private Long getCurrentUserId() {
+        try {
+            if (SecurityUtils.isLogin()) {
+                return SecurityUtils.getUserId();
+            }
+        } catch (Exception ignored) {
+            // 未登录时允许自动填充继续执行，例如登录日志落库
+        }
+        return null;
     }
 }

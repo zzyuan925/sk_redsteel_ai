@@ -4,6 +4,7 @@ import com.sk.redsteel.module.system.dto.PermissionCreateDTO;
 import com.sk.redsteel.module.system.dto.PermissionQueryDTO;
 import com.sk.redsteel.module.system.dto.PermissionUpdateCodeDTO;
 import com.sk.redsteel.module.system.dto.PermissionUpdateDTO;
+import com.sk.redsteel.module.system.vo.MenuVO;
 import com.sk.redsteel.module.system.vo.PermissionOptionVO;
 import com.sk.redsteel.module.system.vo.PermissionTreeVO;
 import com.sk.redsteel.module.system.vo.PermissionVO;
@@ -49,4 +50,9 @@ public interface SysPermissionService {
      * 树形查询权限
      */
     List<PermissionTreeVO> treePermissions(PermissionQueryDTO queryDTO);
+
+    /**
+     * 查询当前用户可显示菜单树
+     */
+    List<MenuVO> listCurrentUserMenus();
 }

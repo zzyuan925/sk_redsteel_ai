@@ -245,14 +245,14 @@ public class SysRoleServiceImpl implements SysRoleService {
                 ? Collections.emptySet()
                 : new HashSet<>(assignPermissionDTO.getPermissionIds());
 
-        Set<Long> permissionIds = fillParentPermissionIds(uniquePermissionIds);
-        checkAssignablePermissions(permissionIds);
+        validateSelectedPermissions(uniquePermissionIds);
+        checkAssignablePermissions(uniquePermissionIds);
 
         sysRolePermissionMapper.delete(new LambdaQueryWrapper<SysRolePermission>()
                 .eq(SysRolePermission::getRoleId, roleId));
 
-        if (!permissionIds.isEmpty()) {
-            List<SysRolePermission> rolePermissionList = permissionIds.stream()
+        if (!uniquePermissionIds.isEmpty()) {
+            List<SysRolePermission> rolePermissionList = uniquePermissionIds.stream()
                     .map(permissionId -> {
                         SysRolePermission rolePermission = new SysRolePermission();
                         rolePermission.setRoleId(roleId);
@@ -268,45 +268,20 @@ public class SysRoleServiceImpl implements SysRoleService {
         clearUserCacheByRoleId(roleId);
     }
 
-    // 补齐父权限
-    private Set<Long> fillParentPermissionIds(Collection<Long> permissionIds) {
+    private void validateSelectedPermissions(Collection<Long> permissionIds) {
         if (permissionIds == null || permissionIds.isEmpty()) {
-            return Collections.emptySet();
+            return;
         }
 
-        // 一次性查出全部启用、未删除权限
-        List<SysPermission> allPermissions = sysPermissionMapper.selectList(
+        List<SysPermission> permissions = sysPermissionMapper.selectList(
                 new LambdaQueryWrapper<SysPermission>()
+                        .in(SysPermission::getId, permissionIds)
                         .eq(SysPermission::getStatus, StatusEnum.ENABLED.getCode())
         );
 
-        Map<Long, SysPermission> permissionMap = allPermissions.stream()
-                .collect(Collectors.toMap(SysPermission::getId, permission -> permission));
-
-        for (Long permissionId : permissionIds) {
-            if (!permissionMap.containsKey(permissionId)) {
-                throw new BusinessException("存在无效、禁用或已删除的权限");
-            }
+        if (permissions.size() != permissionIds.size()) {
+            throw new BusinessException("存在无效、禁用或已删除的权限");
         }
-
-        Set<Long> finalPermissionIds = new HashSet<>(permissionIds);
-
-        for (Long permissionId : permissionIds) {
-            SysPermission permission = permissionMap.get(permissionId);
-
-            Long parentId = permission.getParentId();
-            while (parentId != null && parentId != 0L) {
-                SysPermission parent = permissionMap.get(parentId);
-                if (parent == null) {
-                    throw new BusinessException("权限父级不存在、已禁用或已删除");
-                }
-
-                finalPermissionIds.add(parent.getId());
-                parentId = parent.getParentId();
-            }
-        }
-
-        return finalPermissionIds;
     }
 
     @Override

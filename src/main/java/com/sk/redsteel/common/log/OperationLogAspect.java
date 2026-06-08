@@ -3,7 +3,10 @@ package com.sk.redsteel.common.log;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sk.redsteel.common.constant.LogConstants;
+import com.sk.redsteel.common.result.Result;
 import com.sk.redsteel.common.utils.IpUtils;
+import com.sk.redsteel.module.system.entity.SysOperationLog;
+import com.sk.redsteel.module.system.service.SysOperationLogService;
 import com.sk.redsteel.security.SecurityUtils;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
@@ -19,6 +22,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.regex.Pattern;
 
@@ -36,6 +40,7 @@ import java.util.regex.Pattern;
 public class OperationLogAspect {
 
     private final ObjectMapper objectMapper;
+    private final SysOperationLogService sysOperationLogService;
 
     /**
      * 敏感字段脱敏
@@ -54,7 +59,7 @@ public class OperationLogAspect {
         HttpServletRequest request = getRequest();
 
         Long userId = getUserId();
-        String username = getUsername();
+        String username = getUsername(joinPoint);
         String ip = IpUtils.getClientIp(request);
         String requestMethod = request == null ? "" : request.getMethod();
         String requestUri = request == null ? "" : request.getRequestURI();
@@ -66,11 +71,36 @@ public class OperationLogAspect {
             result = joinPoint.proceed();
 
             long costTime = System.currentTimeMillis() - startTime;
+            boolean businessFailed = isBusinessFailure(result);
+            Integer status = businessFailed ? 0 : 1;
+            String errorMessage = businessFailed ? extractResultMessage(result) : null;
+            SysOperationLog operationLogRecord = buildOperationLogRecord(
+                    operationLog, userId, username, ip, requestMethod, requestUri, classMethod,
+                    buildParams(joinPoint), toJson(result), errorMessage, status, costTime
+            );
+            saveOperationLog(operationLogRecord);
 
-            log.info(
-                    "[操作成功] module={}, operation={}, type={}, userId={}, username={}, ip={}, method={}, uri={}, classMethod={}, cost={}ms, params={}, result={}",
-                    operationLog.module(),
-                    operationLog.name(),
+            if (businessFailed) {
+                log.warn(
+                        "[操作失败] module={}, operation={}, type={}, userId={}, username={}, ip={}, method={}, uri={}, classMethod={}, cost={}ms, params={}, result={}",
+                        operationLog.module(),
+                        operationLog.name(),
+                        operationLog.type().getDescription(),
+                        userId,
+                        username,
+                        ip,
+                        requestMethod,
+                        requestUri,
+                        classMethod,
+                        costTime,
+                        operationLog.recordParams() ? buildParams(joinPoint) : LogConstants.NOT_RECORD,
+                        operationLog.recordResult() ? toJson(result) : LogConstants.NOT_RECORD
+                );
+            } else {
+                log.info(
+                        "[操作成功] module={}, operation={}, type={}, userId={}, username={}, ip={}, method={}, uri={}, classMethod={}, cost={}ms, params={}, result={}",
+                        operationLog.module(),
+                        operationLog.name(),
                     operationLog.type().getDescription(),
                     userId,
                     username,
@@ -81,11 +111,18 @@ public class OperationLogAspect {
                     costTime,
                     operationLog.recordParams() ? buildParams(joinPoint) : LogConstants.NOT_RECORD,
                     operationLog.recordResult() ? toJson(result) : LogConstants.NOT_RECORD
-            );
+                );
+            }
             
             return result;
         } catch (Throwable e) {
             long costTime = System.currentTimeMillis() - startTime;
+            String errorMessage = limitLength(maskSensitiveInfo(e.getMessage()));
+            SysOperationLog operationLogRecord = buildOperationLogRecord(
+                    operationLog, userId, username, ip, requestMethod, requestUri, classMethod,
+                    buildParams(joinPoint), null, errorMessage, 0, costTime
+            );
+            saveOperationLog(operationLogRecord);
 
             log.error(
                     "[操作失败] module={}, operation={}, type={}, userId={}, username={}, ip={}, method={}, uri={}, classMethod={}, cost={}ms, params={}, error={}",
@@ -100,7 +137,7 @@ public class OperationLogAspect {
                     classMethod,
                     costTime,
                     operationLog.recordParams() ? buildParams(joinPoint) : LogConstants.NOT_RECORD,
-                    e.getMessage(),
+                    errorMessage,
                     e
             );
 
@@ -140,7 +177,7 @@ public class OperationLogAspect {
     /**
      * 获取当前登录用户名
      */
-    private String getUsername() {
+    private String getUsername(ProceedingJoinPoint joinPoint) {
         try {
             if (SecurityUtils.isLogin()) {
                 return SecurityUtils.getUsername();
@@ -149,7 +186,40 @@ public class OperationLogAspect {
             // 未登录或 Security 上下文为空时，不影响日志记录
         }
 
+        String username = extractUsernameFromArgs(joinPoint);
+        if (username != null) {
+            return username;
+        }
+
         return LogConstants.ANONYMOUS_USER;
+    }
+
+    /**
+     * 尝试从入参中提取用户名
+     */
+    private String extractUsernameFromArgs(ProceedingJoinPoint joinPoint) {
+        Object[] args = joinPoint.getArgs();
+        for (Object arg : args) {
+            if (arg == null) {
+                continue;
+            }
+
+            if (arg instanceof String value && !value.isBlank()) {
+                return value;
+            }
+
+            try {
+                Method method = arg.getClass().getMethod("getUsername");
+                Object value = method.invoke(arg);
+                if (value instanceof String username && !username.isBlank()) {
+                    return username;
+                }
+            } catch (Exception ignored) {
+                // 忽略无法提取的参数
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -220,5 +290,61 @@ public class OperationLogAspect {
         }
 
         return value.substring(0, LogConstants.MAX_LOG_LENGTH) + "...";
+    }
+
+    private SysOperationLog buildOperationLogRecord(OperationLog operationLog,
+                                                    Long userId,
+                                                    String username,
+                                                    String ip,
+                                                    String requestMethod,
+                                                    String requestUri,
+                                                    String classMethod,
+                                                    String params,
+                                                    String result,
+                                                    String errorMessage,
+                                                    Integer status,
+                                                    Long costTime) {
+        SysOperationLog record = new SysOperationLog();
+        record.setUserId(userId);
+        record.setUsername(username);
+        record.setIp(ip);
+        record.setRequestMethod(requestMethod);
+        record.setRequestUri(requestUri);
+        record.setModule(operationLog.module());
+        record.setOperationName(operationLog.name());
+        record.setOperationType(operationLog.type().getDescription());
+        record.setClassMethod(classMethod);
+        record.setParams(operationLog.recordParams() ? params : LogConstants.NOT_RECORD);
+        record.setResult(operationLog.recordResult() ? result : LogConstants.NOT_RECORD);
+        record.setErrorMessage(errorMessage);
+        record.setStatus(status);
+        record.setCostTime(costTime);
+        return record;
+    }
+
+    private void saveOperationLog(SysOperationLog record) {
+        try {
+            sysOperationLogService.saveOperationLog(record);
+        } catch (Exception e) {
+            log.warn("[操作日志落库失败] module={}, operation={}, error={}",
+                    record.getModule(),
+                    record.getOperationName(),
+                    e.getMessage());
+        }
+    }
+
+    private boolean isBusinessFailure(Object result) {
+        if (!(result instanceof Result<?> response)) {
+            return false;
+        }
+
+        return response.getCode() != null && !response.getCode().equals(200);
+    }
+
+    private String extractResultMessage(Object result) {
+        if (result instanceof Result<?> response) {
+            return response.getMessage();
+        }
+        return null;
     }
 }

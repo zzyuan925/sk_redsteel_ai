@@ -43,6 +43,9 @@ public class PermissionCreateDTO {
     @Size(max = 255, message = "权限描述长度不能超过 255")
     private String description;
 
+    @Schema(description = "是否前端显示：0隐藏，1显示", example = "1")
+    private Integer visible = 1;
+
     @Schema(description = "状态：0禁用，1启用", example = "1")
     private Integer status = StatusEnum.ENABLED.getCode();
 }
