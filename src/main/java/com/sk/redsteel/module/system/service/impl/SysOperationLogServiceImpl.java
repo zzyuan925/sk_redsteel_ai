@@ -38,7 +38,11 @@ public class SysOperationLogServiceImpl implements SysOperationLogService {
                 .like(StringUtils.hasText(queryDTO.getIp()), SysOperationLog::getIp, queryDTO.getIp())
                 .like(StringUtils.hasText(queryDTO.getRequestUri()), SysOperationLog::getRequestUri, queryDTO.getRequestUri())
                 .like(StringUtils.hasText(queryDTO.getModule()), SysOperationLog::getModule, queryDTO.getModule())
+                .like(StringUtils.hasText(queryDTO.getOperationName()), SysOperationLog::getOperationName, queryDTO.getOperationName())
                 .eq(StringUtils.hasText(queryDTO.getOperationType()), SysOperationLog::getOperationType, queryDTO.getOperationType())
+                .eq(queryDTO.getStatus() != null, SysOperationLog::getStatus, queryDTO.getStatus())
+                .ge(queryDTO.getStartTime() != null, SysOperationLog::getCreateTime, queryDTO.getStartTime())
+                .le(queryDTO.getEndTime() != null, SysOperationLog::getCreateTime, queryDTO.getEndTime())
                 .orderByDesc(SysOperationLog::getCreateTime);
 
         IPage<SysOperationLog> logPage = sysOperationLogMapper.selectPage(page, wrapper);

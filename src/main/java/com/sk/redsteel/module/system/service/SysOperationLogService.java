@@ -12,9 +12,18 @@ import com.sk.redsteel.module.system.vo.OperationLogVO;
  */
 public interface SysOperationLogService {
 
+    /**
+     * 分页查询操作日志
+     */
     PageResult<OperationLogVO> pageOperationLogs(OperationLogQueryDTO queryDTO);
 
+    /**
+     * 删除操作日志
+     */
     void deleteOperationLog(Long id);
 
+    /**
+     * 保存操作日志
+     */
     void saveOperationLog(SysOperationLog operationLog);
 }
