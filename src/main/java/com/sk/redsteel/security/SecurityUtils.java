@@ -19,11 +19,11 @@ public class SecurityUtils {
     public static LoginUser getLoginUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
-        if (authentication == null || !(authentication.getPrincipal() instanceof LoginUser loginUser)) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof LoginUser)) {
             throw new BusinessException(ResultCode.UNAUTHORIZED);
         }
 
-        return loginUser;
+        return (LoginUser) authentication.getPrincipal();
     }
 
     public static boolean isLogin() {

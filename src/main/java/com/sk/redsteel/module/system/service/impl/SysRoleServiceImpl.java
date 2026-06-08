@@ -377,9 +377,27 @@ public class SysRoleServiceImpl implements SysRoleService {
 
         Long currentUserId = SecurityUtils.getUserId();
 
-        if (!currentUserId.equals(role.getCreateBy())) {
-            throw new BusinessException("无权操作该角色");
+        if (currentUserId.equals(role.getCreateBy())) {
+            return;
         }
+
+        Set<Long> currentUserRoleIds = getCurrentUserRoleIds(currentUserId);
+        if (currentUserRoleIds.contains(role.getId())) {
+            return;
+        }
+
+        throw new BusinessException("无权操作该角色");
+    }
+
+    private Set<Long> getCurrentUserRoleIds(Long currentUserId) {
+        List<SysUserRole> userRoles = sysUserRoleMapper.selectList(
+                new LambdaQueryWrapper<SysUserRole>()
+                        .eq(SysUserRole::getUserId, currentUserId)
+        );
+
+        return userRoles.stream()
+                .map(SysUserRole::getRoleId)
+                .collect(Collectors.toSet());
     }
 
     private void checkAssignablePermissions(Set<Long> permissionIds) {
