@@ -23,3 +23,7 @@ logging:
     org.springframework.security: INFO
     com.baomidou.mybatisplus: INFO
     com.sk.redsteel: DEBUG
+
+redsteel:
+  security:
+    enabled: false
