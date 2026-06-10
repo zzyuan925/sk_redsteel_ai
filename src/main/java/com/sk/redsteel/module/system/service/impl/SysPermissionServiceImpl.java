@@ -18,14 +18,12 @@ import com.sk.redsteel.module.system.mapper.SysRolePermissionMapper;
 import com.sk.redsteel.module.system.mapper.SysUserRoleMapper;
 import com.sk.redsteel.module.system.service.SysPermissionService;
 import com.sk.redsteel.module.system.vo.MenuVO;
-import com.sk.redsteel.module.system.vo.PermissionOptionVO;
 import com.sk.redsteel.module.system.vo.PermissionTreeVO;
 import com.sk.redsteel.module.system.vo.PermissionVO;
 import com.sk.redsteel.security.LoginUserCacheService;
 import com.sk.redsteel.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -188,62 +186,6 @@ public class SysPermissionServiceImpl implements SysPermissionService {
     }
 
     @Override
-    public List<PermissionOptionVO> listEnabledPermissionOptions() {
-        List<SysPermission> allEnabledPermissions = sysPermissionMapper.selectList(
-                new LambdaQueryWrapper<SysPermission>()
-                        .eq(SysPermission::getStatus, StatusEnum.ENABLED.getCode())
-                        .orderByAsc(SysPermission::getParentId)
-                        .orderByAsc(SysPermission::getId)
-        );
-
-        if (allEnabledPermissions.isEmpty()) {
-            return List.of();
-        }
-
-        if (SecurityUtils.isSuperAdmin()) {
-            return allEnabledPermissions.stream().map(this::toOptionVO).toList();
-        }
-
-        Set<String> currentPermissionCodes = SecurityUtils.getLoginUser().getAuthorities()
-                .stream()
-                .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.toSet());
-
-        if (currentPermissionCodes.isEmpty()) {
-            return List.of();
-        }
-
-        Map<Long, SysPermission> permissionMap = allEnabledPermissions.stream()
-                .collect(Collectors.toMap(SysPermission::getId, permission -> permission));
-
-        Set<Long> visiblePermissionIds = new HashSet<>();
-
-        for (SysPermission permission : allEnabledPermissions) {
-            if (!currentPermissionCodes.contains(permission.getPermissionCode())) {
-                continue;
-            }
-
-            visiblePermissionIds.add(permission.getId());
-
-            Long parentId = permission.getParentId();
-            while (parentId != null && !SystemConstants.ROOT_PARENT_ID.equals(parentId)) {
-                SysPermission parent = permissionMap.get(parentId);
-                if (parent == null) {
-                    break;
-                }
-
-                visiblePermissionIds.add(parent.getId());
-                parentId = parent.getParentId();
-            }
-        }
-
-        return allEnabledPermissions.stream()
-                .filter(permission -> visiblePermissionIds.contains(permission.getId()))
-                .map(this::toOptionVO)
-                .toList();
-    }
-
-    @Override
     @Transactional(rollbackFor = Exception.class)
     public void updatePermissionCode(Long id, PermissionUpdateCodeDTO updateCodeDTO) {
         SysPermission permission = sysPermissionMapper.selectById(id);
@@ -282,7 +224,9 @@ public class SysPermissionServiceImpl implements SysPermissionService {
         }
         Map<Long, SysPermission> permissionMap = permissions.stream()
                 .collect(Collectors.toMap(SysPermission::getId, permission -> permission));
-        Set<Long> visibleIds = filterVisiblePermissionIds(permissions, permissionMap, queryDTO);
+        Set<Long> visibleIds = SecurityUtils.isSuperAdmin()
+                ? filterVisiblePermissionIds(permissions, permissionMap, queryDTO)
+                : filterCurrentUserVisiblePermissionIds(permissions, permissionMap, queryDTO);
 
         List<PermissionTreeVO> voList = permissions.stream()
                 .filter(permission -> visibleIds.contains(permission.getId()))
@@ -350,7 +294,10 @@ public class SysPermissionServiceImpl implements SysPermissionService {
     }
 
     private List<SysPermission> listVisibleMenusByUserId(Long userId) {
-        return sysPermissionMapper.selectMenusByUserId(userId);
+        return sysPermissionMapper.selectPermissionsByUserId(userId).stream()
+                .filter(permission -> PermissionTypeEnum.MENU.getCode().equals(permission.getPermissionType()))
+                .filter(permission -> VISIBLE == permission.getVisible())
+                .toList();
     }
 
     private List<SysPermission> fillParentMenus(List<SysPermission> menus) {
@@ -402,6 +349,44 @@ public class SysPermissionServiceImpl implements SysPermissionService {
 
             // 3. 命中父节点时，把子级一起带出来
             addChildPermissionIds(permission.getId(), permissions, visibleIds);
+        }
+
+        return visibleIds;
+    }
+
+    private Set<Long> filterCurrentUserVisiblePermissionIds(List<SysPermission> permissions,
+                                                            Map<Long, SysPermission> permissionMap,
+                                                            PermissionQueryDTO queryDTO) {
+        List<SysPermission> currentUserPermissions = sysPermissionMapper.selectPermissionsByUserId(SecurityUtils.getUserId());
+        if (currentUserPermissions.isEmpty()) {
+            return Set.of();
+        }
+
+        Set<Long> assignedPermissionIds = currentUserPermissions.stream()
+                .map(SysPermission::getId)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        List<SysPermission> scopedPermissions = permissions.stream()
+                .filter(permission -> assignedPermissionIds.contains(permission.getId()))
+                .toList();
+
+        Set<Long> visibleIds = new LinkedHashSet<>();
+
+        if (!hasPermissionQueryCondition(queryDTO)) {
+            for (SysPermission permission : scopedPermissions) {
+                visibleIds.add(permission.getId());
+                addParentPermissionIds(permission, permissionMap, visibleIds);
+            }
+            return visibleIds;
+        }
+
+        for (SysPermission permission : scopedPermissions) {
+            if (!matchPermissionQuery(permission, queryDTO)) {
+                continue;
+            }
+
+            visibleIds.add(permission.getId());
+            addParentPermissionIds(permission, permissionMap, visibleIds);
         }
 
         return visibleIds;
@@ -494,12 +479,6 @@ public class SysPermissionServiceImpl implements SysPermissionService {
         vo.setPermissionCode(permission.getPermissionCode());
         vo.setParentId(permission.getParentId());
         vo.setPath(permission.getPath());
-        return vo;
-    }
-
-    private PermissionOptionVO toOptionVO(SysPermission permission) {
-        PermissionOptionVO vo = new PermissionOptionVO();
-        BeanUtils.copyProperties(permission, vo);
         return vo;
     }
 

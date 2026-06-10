@@ -5,7 +5,6 @@ import com.sk.redsteel.module.system.dto.PermissionQueryDTO;
 import com.sk.redsteel.module.system.dto.PermissionUpdateCodeDTO;
 import com.sk.redsteel.module.system.dto.PermissionUpdateDTO;
 import com.sk.redsteel.module.system.vo.MenuVO;
-import com.sk.redsteel.module.system.vo.PermissionOptionVO;
 import com.sk.redsteel.module.system.vo.PermissionTreeVO;
 import com.sk.redsteel.module.system.vo.PermissionVO;
 
@@ -36,11 +35,6 @@ public interface SysPermissionService {
      * 删除权限
      */
     void deletePermission(Long id);
-    /**
-     * 下拉权限列表
-     */
-    List<PermissionOptionVO> listEnabledPermissionOptions();
-
     /**
      * 修改权限编码
      */

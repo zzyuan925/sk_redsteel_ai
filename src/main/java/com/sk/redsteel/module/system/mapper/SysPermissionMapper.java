@@ -18,7 +18,7 @@ public interface SysPermissionMapper extends BaseMapper<SysPermission> {
     List<String> selectPermissionCodesByUserId(@Param("userId") Long userId);
 
     /**
-     * 根据用户ID查询可显示菜单
+     * 根据用户ID查询已分配权限
      */
-    List<SysPermission> selectMenusByUserId(@Param("userId") Long userId);
+    List<SysPermission> selectPermissionsByUserId(@Param("userId") Long userId);
 }

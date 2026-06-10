@@ -8,7 +8,6 @@ import com.sk.redsteel.module.system.dto.PermissionQueryDTO;
 import com.sk.redsteel.module.system.dto.PermissionUpdateCodeDTO;
 import com.sk.redsteel.module.system.dto.PermissionUpdateDTO;
 import com.sk.redsteel.module.system.service.SysPermissionService;
-import com.sk.redsteel.module.system.vo.PermissionOptionVO;
 import com.sk.redsteel.module.system.vo.PermissionTreeVO;
 import com.sk.redsteel.module.system.vo.PermissionVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -86,14 +85,6 @@ public class SysPermissionController {
     public Result<Void> delete(@PathVariable @NotNull(message = "权限ID不能为空") Long id) {
         sysPermissionService.deletePermission(id);
         return Result.success();
-    }
-
-    @OperationLog(module = "权限管理", name = "查询启用权限下拉选项", type = OperationType.QUERY, recordResult = false)
-    @Operation(summary = "查询启用权限下拉选项", description = "用于角色分配权限时选择权限")
-    @GetMapping("/options")
-    @PreAuthorize("hasAuthority('system:permission:options')")
-    public Result<List<PermissionOptionVO>> options() {
-        return Result.success(sysPermissionService.listEnabledPermissionOptions());
     }
 
     @OperationLog(module = "权限管理", name = "修改权限编码", type = OperationType.UPDATE, recordResult = false)
