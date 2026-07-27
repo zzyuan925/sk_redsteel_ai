@@ -4,6 +4,7 @@ import com.sk.redsteel.common.page.PageResult;
 import com.sk.redsteel.module.device.dto.CameraCreateDTO;
 import com.sk.redsteel.module.device.dto.CameraQueryDTO;
 import com.sk.redsteel.module.device.dto.CameraUpdateDTO;
+import com.sk.redsteel.module.device.dto.CameraUpdateStatusDTO;
 import com.sk.redsteel.module.device.vo.CameraVO;
 
 /**
@@ -32,6 +33,11 @@ public interface SysCameraService {
      * 修改摄像头
      */
     void updateCamera(CameraUpdateDTO updateDTO);
+
+    /**
+     * 单独修改摄像头状态
+     */
+    void updateCameraStatus(Long id, CameraUpdateStatusDTO updateStatusDTO);
 
     /**
      * 删除摄像头

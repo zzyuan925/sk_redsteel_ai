@@ -10,6 +10,7 @@ import com.sk.redsteel.common.page.PageResult;
 import com.sk.redsteel.module.device.dto.CameraCreateDTO;
 import com.sk.redsteel.module.device.dto.CameraQueryDTO;
 import com.sk.redsteel.module.device.dto.CameraUpdateDTO;
+import com.sk.redsteel.module.device.dto.CameraUpdateStatusDTO;
 import com.sk.redsteel.module.device.entity.SysCamera;
 import com.sk.redsteel.module.device.mapper.SysCameraMapper;
 import com.sk.redsteel.module.device.service.SysCameraService;
@@ -104,6 +105,22 @@ public class SysCameraServiceImpl implements SysCameraService {
         camera.setIp(ip);
         camera.setExposureValue(updateDTO.getExposureValue());
 
+        sysCameraMapper.updateById(camera);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateCameraStatus(Long id, CameraUpdateStatusDTO updateStatusDTO) {
+        SysCamera oldCamera = sysCameraMapper.selectById(id);
+        if (oldCamera == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "摄像头不存在");
+        }
+
+        validateStatus(updateStatusDTO.getStatus());
+
+        SysCamera camera = new SysCamera();
+        camera.setId(id);
+        camera.setStatus(updateStatusDTO.getStatus());
         sysCameraMapper.updateById(camera);
     }
 

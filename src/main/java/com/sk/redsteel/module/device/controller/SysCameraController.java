@@ -6,6 +6,7 @@ import com.sk.redsteel.common.page.PageResult;
 import com.sk.redsteel.common.result.Result;
 import com.sk.redsteel.module.device.dto.CameraCreateDTO;
 import com.sk.redsteel.module.device.dto.CameraQueryDTO;
+import com.sk.redsteel.module.device.dto.CameraUpdateStatusDTO;
 import com.sk.redsteel.module.device.dto.CameraUpdateDTO;
 import com.sk.redsteel.module.device.service.SysCameraService;
 import com.sk.redsteel.module.device.vo.CameraVO;
@@ -72,6 +73,17 @@ public class SysCameraController {
     @PreAuthorize("hasAuthority('camera:update')")
     public Result<Void> update(@RequestBody @Valid CameraUpdateDTO updateDTO) {
         sysCameraService.updateCamera(updateDTO);
+        return Result.success();
+    }
+
+    @OperationLog(module = "摄像头管理", name = "修改摄像头状态", type = OperationType.UPDATE, recordResult = false)
+    @Operation(summary = "修改摄像头状态", description = "根据 ID 单独修改摄像头启用状态")
+    @Parameter(name = "id", description = "摄像头ID", required = true, example = "1")
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('camera:update')")
+    public Result<Void> updateStatus(@PathVariable @NotNull(message = "摄像头ID不能为空") Long id,
+                                     @RequestBody @Valid CameraUpdateStatusDTO updateStatusDTO) {
+        sysCameraService.updateCameraStatus(id, updateStatusDTO);
         return Result.success();
     }
 

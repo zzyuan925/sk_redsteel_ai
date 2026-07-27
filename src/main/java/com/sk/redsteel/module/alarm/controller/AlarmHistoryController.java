@@ -4,6 +4,7 @@ import com.sk.redsteel.common.log.OperationLog;
 import com.sk.redsteel.common.log.OperationType;
 import com.sk.redsteel.common.page.PageResult;
 import com.sk.redsteel.common.result.Result;
+import com.sk.redsteel.module.alarm.dto.AlarmHistoryCreateDTO;
 import com.sk.redsteel.module.alarm.dto.AlarmHistoryQueryDTO;
 import com.sk.redsteel.module.alarm.service.AlarmHistoryService;
 import com.sk.redsteel.module.alarm.vo.AlarmHistoryDetailVO;
@@ -11,6 +12,7 @@ import com.sk.redsteel.module.alarm.vo.AlarmHistoryVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
@@ -19,6 +21,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -42,6 +46,12 @@ public class AlarmHistoryController {
     @PreAuthorize("hasAuthority('history:list')")
     public Result<PageResult<AlarmHistoryVO>> page(@ParameterObject @Validated AlarmHistoryQueryDTO queryDTO) {
         return Result.success(alarmHistoryService.pageHistories(queryDTO));
+    }
+
+    @Operation(summary = "新增历史记录", description = "新增一次检测记录及其明细，并推送首页 WebSocket 更新")
+    @PostMapping
+    public Result<Long> create(@RequestBody @Valid AlarmHistoryCreateDTO createDTO) {
+        return Result.success(alarmHistoryService.createHistory(createDTO));
     }
 
     @OperationLog(module = "历史记录", name = "获取历史记录详情", type = OperationType.QUERY, recordResult = false)

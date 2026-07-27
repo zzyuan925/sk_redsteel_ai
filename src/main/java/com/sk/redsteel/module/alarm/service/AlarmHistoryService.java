@@ -1,6 +1,7 @@
 package com.sk.redsteel.module.alarm.service;
 
 import com.sk.redsteel.common.page.PageResult;
+import com.sk.redsteel.module.alarm.dto.AlarmHistoryCreateDTO;
 import com.sk.redsteel.module.alarm.dto.AlarmHistoryQueryDTO;
 import com.sk.redsteel.module.alarm.vo.AlarmHistoryDetailVO;
 import com.sk.redsteel.module.alarm.vo.AlarmHistoryVO;
@@ -16,6 +17,11 @@ public interface AlarmHistoryService {
      * 分页查询告警历史
      */
     PageResult<AlarmHistoryVO> pageHistories(AlarmHistoryQueryDTO queryDTO);
+
+    /**
+     * 新增告警历史
+     */
+    Long createHistory(AlarmHistoryCreateDTO createDTO);
 
     /**
      * 查询告警历史详情
